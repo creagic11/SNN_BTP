@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUSH Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab bench demo for a thesis evaluation, exact and calm
+   IDEA the chip's own floorplan: 8 blocks x 4 sub-blocks lit as the design wakes or sleeps them
+   PICTURE the hidden layer as a die map, animated window by window, beside the sensor and the output
+   COLOUR stone ground, white panels, black ink, brick for awake/HUSH, green only for "verified"
+   TYPE Schibsted Grotesk throughout, tabular figures for numbers
+   LAYOUT sensor | die map | output across the top, the BASE-vs-HUSH race under them; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5f5a53,#a7a097);--rule:light-dark(#d3cec6,#3a352f);--brick:light-dark(#c8371e,#ee5a3c);--brick2:light-dark(#f3d6cf,#4a241b);--stone:light-dark(#dcd8d1,#2c2824);--ok:light-dark(#18794a,#4cc283);--okbg:light-dark(#dff2e6,#173523);--bad:light-dark(#b42318,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(2.5vw,16px)}
+header{background:var(--ink);color:var(--bg)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding-block:14px}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand b{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.brand span{font-size:14px;opacity:.75}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav a{color:inherit;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:600;font-size:15px;opacity:.75}
+nav a:hover{opacity:1;background:color-mix(in srgb,var(--bg) 14%,transparent)}
+nav a[aria-current=page]{opacity:1;background:var(--brick);color:#fff}
+.brand .mode{opacity:1}
+.mode{font-size:13px;padding:5px 10px;border-radius:99px;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);white-space:nowrap}
+.mode.live{background:var(--ok);border-color:var(--ok);color:#fff}
+main section{display:none;padding-block:22px 48px}
+main section.on{display:block}
+h1{font-size:clamp(28px,3.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 6px;text-wrap:balance;font-weight:800}
+h2{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--mute);max-width:75ch;margin:0 0 18px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px}
+.cap{color:var(--mute);font-size:14px}
+.num{white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--panel);font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,nav a:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.btn.pri{background:var(--brick);border-color:var(--brick);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+select{min-height:44px;border-radius:10px;border:1px solid var(--rule);background:var(--panel);padding:0 10px;font-size:16px}
+input[type=range]{accent-color:var(--brick);width:100%;height:44px}
+.grid3{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.5fr) minmax(0,.9fr);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.stack{display:grid;gap:16px}
+.sensor canvas{width:100%;aspect-ratio:1;display:block;border-radius:8px;background:var(--stone);image-rendering:pixelated}
+.die{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr)) auto;gap:6px 6px;align-items:stretch}
+.die .rl{font-size:13px;color:var(--mute);align-self:center;white-space:nowrap}
+.die .rc{font-size:13px;align-self:center;text-align:right;white-space:nowrap}
+.tile{border-radius:7px;border:1.5px solid var(--rule);padding:6px 6px 5px;min-height:46px;display:grid;gap:4px;transition:background .15s,border-color .15s}
+.tile.aw{background:var(--brick2);border-color:var(--brick)}
+.tile.sl{background:repeating-linear-gradient(135deg,var(--stone) 0 5px,transparent 5px 9px);border-color:var(--rule)}
+.dots{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.dots i{display:block;aspect-ratio:1;border-radius:50%;background:color-mix(in srgb,var(--mute) 30%,transparent)}
+.dots i.s{background:var(--ink)}
+.env{height:6px;border-radius:3px;background:color-mix(in srgb,var(--mute) 18%,transparent);position:relative;overflow:hidden}
+.env b{position:absolute;inset:0 auto 0 0;background:var(--brick)}
+.tile.sl .env b{background:var(--mute)}
+.env::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.outs{display:grid;gap:5px}
+.orow{display:grid;grid-template-columns:1.4em minmax(0,1fr) 2.4em;gap:8px;align-items:center;font-size:15px}
+.orow .tr{height:14px;background:color-mix(in srgb,var(--mute) 14%,transparent);border-radius:4px;overflow:hidden}
+.orow .tr b{display:block;height:100%;background:var(--mute);border-radius:4px;transition:width .12s}
+.orow.top .tr b{background:var(--brick)}
+.orow.top{font-weight:700}
+.verdict{margin-top:12px;font-size:15px;display:grid;gap:4px}
+.verdict .big{font-size:40px;font-weight:800;line-height:1}
+.race{display:grid;gap:10px}
+.lane{display:grid;grid-template-columns:7.5em minmax(0,1fr) 13em;gap:12px;align-items:center}
+.lane .tr{height:26px;border-radius:6px;background:color-mix(in srgb,var(--mute) 12%,transparent);position:relative;overflow:hidden}
+.lane .tr b{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:6px}
+.lane.h .tr b{background:var(--brick)}
+.lane .lb{font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:12px;margin-top:16px}
+.kpi{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.kpi span{color:var(--mute);font-size:14px}
+.kpi.ok{background:var(--okbg);border-color:var(--ok)}
+.kpi.ok b{color:var(--ok)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--stone)}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+.tag.exp{background:var(--brick2);color:var(--brick)}
+.hm{display:grid;gap:2px;margin:6px 0 4px}
+.hm div{display:grid;grid-template-columns:5.5em repeat(100,minmax(0,1fr));gap:1px;align-items:center;font-size:12.5px;color:var(--mute)}
+.hm i{display:block;height:12px;background:var(--stone)}
+.hm i.m{background:var(--ok)}
+.hm i.x{background:var(--bad)}
+pre.con{background:#121110;color:#e8e4dc;border-radius:10px;padding:12px 14px;height:300px;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.fig{position:relative;min-height:420px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+.hrow{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.hrow .tr{height:18px;position:relative}
+.hrow .tr b{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.arch svg{width:100%;height:auto;display:block}
+.arch g.blk{cursor:pointer}
+.arch g.blk:hover rect,.arch g.blk.sel rect{stroke:var(--brick);stroke-width:2.5}
+.drawbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+#pad{width:100%;max-width:420px;aspect-ratio:1;background:#000;border-radius:10px;touch-action:none;cursor:crosshair;display:block}
+#evprev{width:100%;max-width:420px;aspect-ratio:1;background:var(--stone);border-radius:10px;image-rendering:pixelated;display:block}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+@media(max-width:980px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3 .diep{grid-column:1/-1;order:-1}}
+@media(max-width:700px){.grid3,.grid2,.drawbox{grid-template-columns:minmax(0,1fr)}.lane{grid-template-columns:5.5em minmax(0,1fr)}.lane .vv{grid-column:2}nav{margin-left:0}.hm div{grid-template-columns:4.8em repeat(100,minmax(0,1fr))}.hm span{font-size:11.5px}}
+.hm span{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.tile,.orow .tr b{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><b>HUSH Live</b><span>SNN accelerator · Artix-7 · 100 MHz</span><span class="mode" id="mode">Recorded runs</span></div>
+  <nav id="nav">
+    <a href="#live">Live inference</a><a href="#verify">Verification</a><a href="#results">Results</a><a href="#architecture">Architecture</a><a href="#draw">Draw a digit</a>
+  </nav>
+</div></header>
+<main class="wrap">
+
+<section id="live">
+  <h1 id="liveTitle">Watch the chip skip the neurons that cannot fire</h1>
+  <p class="lead">An N-MNIST recording is replayed window by window (3 ms each) through the integer model of the hardware. Orange tiles are sub-blocks of 8 neurons that are awake; hatched ones are asleep, so their weights are never read. Below, the same digit runs on BASE, the same hardware with the gate switched off.</p>
+  <div class="bar">
+    <button class="btn" id="prev" aria-label="Previous digit">◀</button>
+    <select id="pick" aria-label="Test digit"></select>
+    <button class="btn" id="next" aria-label="Next digit">▶</button>
+    <button class="btn" id="rnd">Random</button>
+    <button class="btn pri" id="play">Play</button>
+    <select id="speed" aria-label="Speed"><option value="120">Slow</option><option value="50" selected>Normal</option><option value="15">Fast</option><option value="3">Real time</option></select>
+    <span class="tag" id="rtlTag">checking…</span>
+  </div>
+  <input type="range" id="scrub" min="0" max="99" value="0" aria-label="Window">
+  <div class="grid3" style="margin-top:6px">
+    <div class="panel sensor">
+      <h2>Sensor</h2>
+      <p class="cap" id="senCap">window 1 of 100</p>
+      <canvas id="sen" width="17" height="17"></canvas>
+      <p class="cap">What the chip sees: events pooled 2×2 to 17×17. Orange: brightness up; the other shade: brightness down.</p>
+    </div>
+    <div class="panel diep">
+      <h2 id="dieTitle">Hidden layer, HUSH gentle</h2>
+      <p class="cap" id="dieCap"></p>
+      <div class="die" id="die"></div>
+      <p class="cap" style="margin-top:8px">Each tile: 8 neurons (filled dot = spike) and its envelope bar; the line marks the threshold θ = 64. Right column: cycles this block took (8 + n awake, 3 asleep).</p>
+    </div>
+    <div class="panel">
+      <h2>Output, HUSH</h2>
+      <p class="cap">spike count per class so far</p>
+      <div class="outs" id="outs"></div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>The same digit on both designs</h2>
+    <p class="cap">Time from the first event to the class, at 100 MHz, from the exact cycle model of the RTL. Energy = measured gate-level power × this latency.</p>
+    <div class="race" style="margin-top:10px">
+      <div class="lane"><span class="lb">BASE</span><div class="tr"><b id="rb"></b></div><span class="vv num" id="rbv"></span></div>
+      <div class="lane h"><span class="lb">HUSH</span><div class="tr"><b id="rh"></b></div><span class="vv num" id="rhv"></span></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</section>
+
+<section id="verify">
+  <h1>Every result in this page is checked against the RTL</h1>
+  <p class="lead">The browser runs an exact integer model of the hardware. For 40 test digits per design, the RTL of the whole network was simulated in Icarus Verilog and every block result stored as a hash. Below, the page recomputes them and compares, bit for bit. With the local server running, any digit, including a drawn one, is simulated on the RTL on the spot.</p>
+  <div class="grid2">
+    <div class="panel">
+      <h2>This digit, block by block</h2>
+      <p class="cap" id="hmCap"></p>
+      <div id="hm"></div>
+      <div class="bar" style="margin-top:8px"><button class="btn pri" id="rtlNow">Simulate this digit on the RTL now</button><span class="cap" id="rtlNowCap"></span></div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h2>All RTL-simulated digits</h2>
+        <p class="cap">Hidden-layer block results (100 windows × 8 blocks), output-layer results (100), class and cycle count, per digit and design.</p>
+        <div class="bar" style="margin-top:8px"><button class="btn pri" id="chkAll">Check all 80 runs</button></div>
+        <div class="scroll"><table id="allTab"></table></div>
+      </div>
+      <div class="panel">
+        <h2>Safety, measured</h2>
+        <p class="cap">For every sleeping neuron in every window, the page also computes the update it would have had if awake (a shadow ungated update from the same state) and counts spikes the gate would have suppressed.</p>
+        <div class="bar" style="margin-top:8px"><button class="btn pri" id="chkSafe">Check all 200 digits</button></div>
+        <div class="kpis" id="safeK"></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Run the test suites</h2>
+    <p class="cap" id="runCap">Recorded runs from 2 December 2026 are shown. Start the local server (demo/serve.py) to run them live.</p>
+    <div class="bar" style="margin-top:8px">
+      <button class="btn" data-job="regress">Random RTL regression (80 layers)</button>
+      <button class="btn" data-job="pytest">Property tests (27)</button>
+      <button class="btn" data-job="formal">Formal proof, full width</button>
+      <button class="btn" data-job="mutant">Formal proof of an unsafe mutant</button>
+    </div>
+    <pre class="con" id="con">Choose a test suite above.</pre>
+  </div>
+  <div class="panel arch" style="margin-top:16px">
+    <h2>How the levels are tied</h2>
+    <svg viewBox="0 0 1000 210" role="img" aria-label="Verification chain">
+      <defs><marker id="va" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+      <g font-size="15">
+        <g><rect x="10" y="20" width="170" height="60" rx="9" fill="var(--panel)" stroke="var(--ink)"/><text x="95" y="47" text-anchor="middle" font-weight="700" fill="var(--ink)">Theorem 1</text><text x="95" y="67" text-anchor="middle" font-size="13" fill="var(--mute)">proof on paper</text></g>
+        <g><rect x="280" y="20" width="170" height="60" rx="9" fill="var(--panel)" stroke="var(--ink)"/><text x="365" y="47" text-anchor="middle" font-weight="700" fill="var(--ink)">Golden model</text><text x="365" y="67" text-anchor="middle" font-size="13" fill="var(--mute)">Python integers</text></g>
+        <g><rect x="550" y="20" width="170" height="60" rx="9" fill="var(--panel)" stroke="var(--ink)"/><text x="635" y="47" text-anchor="middle" font-weight="700" fill="var(--ink)">RTL</text><text x="635" y="67" text-anchor="middle" font-size="13" fill="var(--mute)">SystemVerilog</text></g>
+        <g><rect x="820" y="20" width="170" height="60" rx="9" fill="var(--panel)" stroke="var(--ink)"/><text x="905" y="47" text-anchor="middle" font-weight="700" fill="var(--ink)">Routed netlist</text><text x="905" y="67" text-anchor="middle" font-size="13" fill="var(--mute)">Vivado, 100 MHz</text></g>
+        <path d="M180 50H278" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#va)"/><path d="M450 50H548" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#va)"/><path d="M720 50H818" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#va)"/>
+        <text x="229" y="110" text-anchor="middle" font-size="13" fill="var(--ink)">27 property tests</text><text x="229" y="128" text-anchor="middle" font-size="13" fill="var(--mute)">+ unsafe mutants caught</text>
+        <text x="499" y="110" text-anchor="middle" font-size="13" fill="var(--ink)">bit- and cycle-exact</text><text x="499" y="128" text-anchor="middle" font-size="13" fill="var(--mute)">0 mismatches</text>
+        <text x="769" y="110" text-anchor="middle" font-size="13" fill="var(--ink)">gate-level simulation</text><text x="769" y="128" text-anchor="middle" font-size="13" fill="var(--mute)">cycles = model + 3</text>
+        <path d="M95 80V180H635V82" fill="none" stroke="var(--brick)" stroke-width="2" marker-end="url(#va)"/>
+        <rect x="270" y="160" width="230" height="40" rx="8" fill="var(--brick2)" stroke="var(--brick)"/><text x="385" y="185" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Formal proof at full width</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section id="results">
+  <h1>2.44× faster and 57 % less energy on the same chip</h1>
+  <p class="lead">Whole 578-256-10 network on the XC7A100T at 100 MHz, three training seeds. BASE is the same RTL with the gate switched off, trained for the same 22 epochs. Power is Vivado's estimate from the gate-level switching activity of the routed netlist; energy is active energy per inference.</p>
+  <div class="grid2">
+    <div class="panel"><h2>Accuracy against latency</h2><p class="cap">mean of 3 seeds; the gate trades accuracy for speed</p><div class="fig" id="figFront"><svg id="svgFront"></svg></div></div>
+    <div class="panel"><h2>Active energy per inference</h2><p class="cap">light: static power × latency; dark: dynamic energy</p><div id="energy" style="margin-top:14px"></div>
+      <h2 style="margin-top:22px">Speedup falls as inputs get busier</h2><p class="cap">cycles per 3 ms window, BASE vs HUSH gentle, by active inputs in the window</p><div id="act" style="margin-top:8px"></div></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Against published N-MNIST FPGA accelerators</h2>
+    <p class="cap">Not like for like: different networks, larger UltraScale+ devices, different power methods. The same-chip comparison above is the evidence for HUSH itself.</p>
+    <div class="scroll"><table id="sota"></table></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <h1>The gate is decided before any weight column is read</h1>
+  <p class="lead">Click a block to see what it does. Orange blocks are what HUSH adds to an ordinary event-driven datapath.</p>
+  <div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+    <div class="panel arch"><svg id="archSvg" viewBox="0 0 760 450" role="img" aria-label="Architecture of the whole network"></svg></div>
+    <div class="panel"><h2 id="aTitle">Envelope unit</h2><p id="aBody"></p><div class="scroll"><table id="resTab" style="margin-top:12px"></table></div></div>
+  </div>
+</section>
+
+<section id="draw">
+  <h1>Draw a digit and send it through the chip <span class="tag exp" style="vertical-align:middle">experimental</span></h1>
+  <p class="lead">Your drawing is turned into camera events by simulating N-MNIST's three saccades: the image moves along a small triangle for 300 ms and every pixel whose brightness changes emits an event. This is outside the recorded data the network was trained on, so the class may be wrong; the hardware behaviour (gating, safety, cycles) is still exact.</p>
+  <div class="drawbox">
+    <div class="panel"><h2>Draw</h2><canvas id="pad" width="280" height="280"></canvas><div class="bar" style="margin-top:10px"><button class="btn" id="clr">Clear</button><button class="btn pri" id="go">Convert and run</button></div><p class="note">Draw large and centred, with a thick stroke.</p></div>
+    <div class="panel"><h2>Generated events</h2><canvas id="evprev" width="17" height="17"></canvas><p class="cap" id="drawCap">All 100 windows accumulated, pooled to 17×17.</p></div>
+  </div>
+</section>
+</main>
+<script src="data/demo_data.js"></script>
+<script src="data/logs.js"></script>
+<script>
+{
+const D = window.HUSH_DATA, LOGS = window.HUSH_LOGS || {};
+const K = D.meta.k, TH = D.meta.theta, T = D.meta.T, M = D.meta.M, N = D.meta.N, NOUT = D.meta.nout, C = N / 8, G = N / 32;
+const PW = {base: 152, hush: 160};                      // measured gate-level power, mW (results/power_l1, power_l2)
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const i8 = s => new Int8Array(bytes(s).buffer);
+const u16 = s => new Uint16Array(bytes(s).buffer);
+const u32 = s => new Uint32Array(bytes(s).buffer);
+const leak = x => x - (x >> K);
+const sat = x => x > 32767 ? 32767 : x < -32768 ? -32768 : x;
+
+// ---------- networks ----------
+const NET = {};
+for (const name of ['base', 'hush']) {
+  const n = D.nets[name], W0 = i8(n.W0), W1s = i8(n.W1), W1 = new Int32Array(N * 32).fill(-128);
+  for (let j = 0; j < N; j++) for (let o = 0; o < NOUT; o++) W1[j * 32 + o] = W1s[j * NOUT + o];
+  const P = new Int32Array(M * C), Q = new Int32Array(M * C);
+  for (let j = 0; j < M; j++) for (let c = 0; c < C; c++) {
+    let mx = -999, s = 0;
+    for (let l = 0; l < 8; l++) { const w = W0[j * N + c * 8 + l]; if (w > mx) mx = w; s += w; }
+    P[j * C + c] = mx; Q[j * C + c] = Math.floor(s / 8);
+  }
+  NET[name] = {W0, W1, P, Q, gate: n.gate, mf: n.mf};
+}
+const SAMPLES = D.samples.map((s, i) => {
+  const cnt = u16(s.cnt), idx = u16(s.idx), act = []; let o = 0;
+  for (let t = 0; t < T; t++) { act.push(Array.from(idx.subarray(o, o + cnt[t]))); o += cnt[t]; }
+  return {i, label: s.label, act};
+});
+
+function fnv(spk, V, off, n) {
+  let h = 0x811c9dc5, w = 0;
+  for (let l = 0; l < n; l++) if (spk[off + l]) w |= (1 << l);
+  const by = [w & 255, (w >>> 8) & 255, (w >>> 16) & 255, (w >>> 24) & 255];
+  for (let l = 0; l < n; l++) { const v = V[off + l] & 0xffff; by.push(v & 255, v >>> 8); }
+  for (const b of by) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+
+function run(name, act) {
+  const net = NET[name], gate = !!net.gate, mf = !!net.mf;
+  const hs = new Uint8Array(T * N), hV = new Int16Array(T * N), g = new Uint8Array(T * C), E = new Int32Array(T * C);
+  const os = new Uint8Array(T * 32), oV = new Int16Array(T * 32), oU = new Int32Array(T * 32);
+  const V = new Int32Array(N), R = new Int32Array(C), V2 = new Int32Array(32), drive = new Int32Array(N);
+  let viol = 0, slept = 0, reads = 0, base = 0;
+  for (let t = 0; t < T; t++) {
+    const a = act[t]; drive.fill(0);
+    for (const j of a) { const o = j * N; for (let i = 0; i < N; i++) drive[i] += net.W0[o + i]; }
+    for (let c = 0; c < C; c++) {
+      let d = 0, q = 0;
+      if (gate) for (const j of a) { d += net.P[j * C + c]; q += net.Q[j * C + c]; }
+      const e = gate ? sat(leak(R[c]) + Math.max(d, 0)) : 32767, aw = !gate || e >= TH;
+      E[t * C + c] = e; g[t * C + c] = aw ? 1 : 0;
+      if (aw) reads += a.length;
+      let mx = -40000;
+      for (let l = 0; l < 8; l++) {
+        const i = c * 8 + l, lv = leak(V[i]), uf = sat(lv + drive[i]);
+        let u, s = 0;
+        if (aw) { u = uf; s = u >= TH ? 1 : 0; } else { u = mf ? sat(lv + q) : lv; slept++; if (uf >= TH) viol++; }
+        V[i] = u - TH * s; hs[t * N + i] = s; hV[t * N + i] = V[i]; if (V[i] > mx) mx = V[i];
+      }
+      R[c] = mx;
+    }
+    base += a.length * C;
+    const d2 = new Int32Array(32);
+    for (let j = 0; j < N; j++) if (hs[t * N + j]) for (let o = 0; o < 32; o++) d2[o] += net.W1[j * 32 + o];
+    for (let o = 0; o < 32; o++) {
+      const u = sat(leak(V2[o]) + d2[o]), s = u >= TH ? 1 : 0;
+      V2[o] = u - TH * s; os[t * 32 + o] = s; oV[t * 32 + o] = V2[o]; oU[t * 32 + o] = u;
+    }
+  }
+  const cnt = new Array(NOUT).fill(0), us = new Array(NOUT).fill(0);
+  for (let t = 0; t < T; t++) for (let o = 0; o < NOUT; o++) { cnt[o] += os[t * 32 + o]; us[o] += oU[t * 32 + o]; }
+  let cls = 0;
+  for (let o = 1; o < NOUT; o++) if (cnt[o] > cnt[cls] || (cnt[o] === cnt[cls] && us[o] > us[cls])) cls = o;
+  const cyc = cycles(act.map(a => a.length), g, gate || mf, hs, os);
+  return {name, hs, hV, g, E, os, oV, cls, viol, slept, reads, base, ...cyc};
+}
+
+// exact port of rtl/sim/net_cycle_model.py (+ cycle_model.block_cycles / etu_cycles)
+function cycles(n, g, env, hs, os) {
+  const etu = x => (x > 0 ? x + 3 : 1) + 1, blk = (x, aw) => aw ? 2 + 2 + (x > 0 ? x + 4 : 1) : 3;
+  const awb = (t, b) => { for (let s = 0; s < 4; s++) if (g[t * C + b * 4 + s]) return true; return false; };
+  let cyc = 0, etuDone = 0; const fin = [], blkCyc = [];
+  if (env) cyc += etu(n[0]) + 2;
+  for (let t = 0; t < T; t++) {
+    if (env && t > 0) cyc = Math.max(cyc, etuDone);
+    cyc += 1;
+    if (env && t + 1 < T) etuDone = cyc + 1 + etu(n[t + 1]);
+    for (let b = 0; b < G; b++) { const bc = blk(n[t], awb(t, b)); cyc += bc; fin.push(cyc - 1); blkCyc.push(bc); }
+    cyc += 2;
+  }
+  let dEnd = -1e9; const ready = [];
+  for (let t = 0; t < T; t++) {
+    for (let b = 0; b < G; b++) {
+      let pc = 0; for (let l = 0; l < 32; l++) pc += hs[t * N + b * 32 + l];
+      const a = fin[t * G + b] + 2, p = Math.max(a, dEnd + 1); dEnd = p + pc + 1;
+    }
+    ready.push(dEnd + 2);
+  }
+  let c = 0; const stepEnd = [];
+  for (let t = 0; t < T; t++) {
+    let n2 = 0; for (let j = 0; j < N; j++) n2 += hs[t * N + j];
+    c = Math.max(c, ready[t]); c += 1 + 4 + (n2 > 0 ? n2 + 4 : 1) + 2; stepEnd.push(c);
+  }
+  return {cycles: c + NOUT + 2, stepEnd, blkCyc};
+}
+
+function hashes(r) {
+  const hid = new Uint32Array(T * G), out = new Uint32Array(T);
+  for (let t = 0; t < T; t++) {
+    for (let b = 0; b < G; b++) hid[t * G + b] = fnv(r.hs, r.hV, t * N + b * 32, 32);
+    out[t] = fnv(r.os, r.oV, t * 32, 32);
+  }
+  return {hid, out};
+}
+
+function compareRtl(r, rec) {
+  const h = hashes(r), hid = rec.hid instanceof Uint32Array ? rec.hid : (Array.isArray(rec.hid) ? Uint32Array.from(rec.hid) : u32(rec.hid));
+  const out = rec.out instanceof Uint32Array ? rec.out : (Array.isArray(rec.out) ? Uint32Array.from(rec.out) : u32(rec.out));
+  const mh = new Uint8Array(T * G), mo = new Uint8Array(T); let bad = 0;
+  for (let k = 0; k < T * G; k++) { mh[k] = h.hid[k] === hid[k] ? 1 : 0; bad += 1 - mh[k]; }
+  for (let t = 0; t < T; t++) { mo[t] = h.out[t] === out[t] ? 1 : 0; bad += 1 - mo[t]; }
+  return {mh, mo, bad, cls: r.cls === rec.cls, cyc: r.cycles === rec.cycles};
+}
+
+// ---------- state ----------
+let LIVE = false;
+const S = {k: 0, t: 0, playing: false, timer: null, res: null, sample: null, liveRtl: {}};
+const pick = $('pick');
+pick.innerHTML = '<option value="drawn" hidden>Your drawn digit</option>' + SAMPLES.map(s => `<option value="${s.i}">Test digit ${s.i + 1} (label ${s.label})${D.rtl.hush[s.i] ? ' · RTL' : ''}</option>`).join('');
+
+function load(sample) {
+  S.sample = sample;
+  S.res = {base: run('base', sample.act), hush: run('hush', sample.act)};
+  S.t = 0; $('scrub').value = 0;
+  updateRtlTag(); drawFrame(); drawHeatmap();
+}
+function rtlRec(design) {
+  const s = S.sample; if (s.i === 'drawn') return S.liveRtl[design + ':drawn'];
+  return S.liveRtl[design + ':' + s.i] || D.rtl[design][s.i];
+}
+function updateRtlTag() {
+  const tag = $('rtlTag'), rb = rtlRec('base'), rh = rtlRec('hush');
+  if (rb && rh) {
+    const a = compareRtl(S.res.base, rb), b = compareRtl(S.res.hush, rh), ok = a.bad + b.bad === 0 && a.cls && b.cls && a.cyc && b.cyc;
+    tag.className = 'tag ' + (ok ? 'ok' : ''); tag.textContent = ok ? 'Identical to the RTL simulation: 1,800 results, class and cycles' : 'RTL mismatch';
+  } else { tag.className = 'tag'; tag.textContent = LIVE ? 'Not yet simulated on the RTL' : 'Model only (RTL traces stored for digits 1–40)'; }
+}
+
+// ---------- live view ----------
+const die = $('die');
+die.innerHTML = Array.from({length: G}, (_, b) => `<span class="rl">block ${b}</span>` + Array.from({length: 4}, (_, s) =>
+  `<div class="tile" id="t${b * 4 + s}"><div class="dots">${'<i></i>'.repeat(8)}</div><div class="env"><b></b></div></div>`).join('') +
+  `<span class="rc num" id="bc${b}"></span>`).join('');
+$('outs').innerHTML = Array.from({length: NOUT}, (_, o) => `<div class="orow" id="o${o}"><span>${o}</span><div class="tr"><b></b></div><span class="num"></span></div>`).join('');
+const sctx = $('sen').getContext('2d');
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
+const css = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+
+function drawFrame() {
+  const t = S.t, r = S.res.hush, rb = S.res.base, a = S.sample.act;
+  $('senCap').textContent = `window ${t + 1} of ${T} · ${(t * 3)}–${(t + 1) * 3} ms · ${a[t].length} active inputs`;
+  // sensor with a short trail
+  const img = sctx.createImageData(17, 17), on = hex(css('--brick')), off = hex(css('--ink')), bg = hex(css('--stone'));
+  for (let p = 0; p < 289; p++) { img.data[p * 4] = bg[0]; img.data[p * 4 + 1] = bg[1]; img.data[p * 4 + 2] = bg[2]; img.data[p * 4 + 3] = 255; }
+  for (let d = 4; d >= 0; d--) {
+    const tt = t - d; if (tt < 0) continue; const f = 1 - d * 0.2;
+    for (const j of a[tt]) {
+      const pol = j >= 289 ? 1 : 0, p = j % 289, col = pol ? on : off;
+      for (let ch = 0; ch < 3; ch++) img.data[p * 4 + ch] = Math.round(bg[ch] + (col[ch] - bg[ch]) * f);
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  // die
+  let aw = 0;
+  for (let c = 0; c < C; c++) {
+    const el = $('t' + c), on1 = r.g[t * C + c]; aw += on1;
+    el.className = 'tile ' + (on1 ? 'aw' : 'sl');
+    const dots = el.firstChild.children;
+    for (let l = 0; l < 8; l++) dots[l].className = r.hs[t * N + c * 8 + l] ? 's' : '';
+    el.lastChild.firstChild.style.width = Math.max(0, Math.min(100, r.E[t * C + c] / (2 * TH) * 100)) + '%';
+    el.title = `sub-block ${c}: envelope E = ${r.E[t * C + c]}, ${on1 ? 'awake' : 'asleep'}`;
+  }
+  for (let b = 0; b < G; b++) { const bc = r.blkCyc[t * G + b]; $('bc' + b).textContent = bc + ' cyc'; $('bc' + b).style.color = bc === 3 ? 'var(--mute)' : 'var(--ink)'; }
+  $('dieCap').textContent = `${aw} of 32 sub-blocks awake in this window · ${32 - aw} skipped their weight reads`;
+  // outputs
+  const cnt = new Array(NOUT).fill(0);
+  for (let tt = 0; tt <= t; tt++) for (let o = 0; o < NOUT; o++) cnt[o] += r.os[tt * 32 + o];
+  const mx = Math.max(1, ...cnt), lead = cnt.indexOf(Math.max(...cnt));
+  for (let o = 0; o < NOUT; o++) {
+    const row = $('o' + o); row.className = 'orow' + (o === lead && cnt[o] > 0 ? ' top' : '');
+    row.children[1].firstChild.style.width = (cnt[o] / mx * 100) + '%'; row.children[2].textContent = cnt[o];
+  }
+  const done = t === T - 1, lab = S.sample.label;
+  $('verdict').innerHTML = done
+    ? `<span class="big">${r.cls}</span><span>HUSH decides <b>${r.cls}</b>${lab != null ? (r.cls === lab ? ' ✓' : ' ✗') : ''} · BASE decides <b>${rb.cls}</b>${lab != null ? (rb.cls === lab ? ' ✓' : ' ✗') : ''}${lab != null ? ` · true label ${lab}` : ''}</span>`
+    : `<span class="cap">Class is read after the last window.</span>`;
+  // race
+  const tb = rb.stepEnd[t] / 100, th = r.stepEnd[t] / 100, full = rb.cycles / 100;
+  const endB = done ? rb.cycles / 100 : tb, endH = done ? r.cycles / 100 : th;
+  $('rb').style.width = (endB / full * 100) + '%'; $('rh').style.width = (endH / full * 100) + '%';
+  $('rbv').textContent = `${endB.toFixed(1)} µs · ${(PW.base * endB / 1000).toFixed(1)} µJ`;
+  $('rhv').textContent = `${endH.toFixed(1)} µs · ${(PW.hush * endH / 1000).toFixed(1)} µJ`;
+  const sp = rb.cycles / r.cycles;
+  $('kpis').innerHTML = [
+    [`${sp.toFixed(2)}×`, 'faster than BASE on this digit'],
+    [`${(100 * (1 - PW.hush * r.cycles / (PW.base * rb.cycles))).toFixed(0)} %`, 'less energy than BASE'],
+    [`${(100 * r.reads / r.base).toFixed(0)} %`, 'of BASE’s weight-column reads'],
+    [`${r.viol}`, `spikes suppressed in ${r.slept.toLocaleString('en-US')} sleeping neuron updates`, true],
+  ].map(([b, s, ok]) => `<div class="kpi${ok ? ' ok' : ''}"><b class="num">${b}</b><span>${s}</span></div>`).join('');
+  $('scrub').value = t;
+}
+function hex(c) { const n = c.match(/[\d.]+/g); return n ? n.slice(0, 3).map(Number) : [128, 128, 128]; }
+
+function setPlay(on) {
+  S.playing = on; $('play').textContent = on ? 'Pause' : 'Play'; clearInterval(S.timer);
+  if (on) { if (S.t >= T - 1) S.t = 0; S.timer = setInterval(() => { if (S.t >= T - 1) { setPlay(false); return; } S.t++; drawFrame(); }, +$('speed').value); }
+}
+$('play').onclick = () => setPlay(!S.playing);
+$('speed').onchange = () => { if (S.playing) setPlay(true); };
+$('scrub').oninput = e => { S.t = +e.target.value; drawFrame(); };
+const go = k => { if (isNaN(k)) k = 0; S.k = (k + SAMPLES.length) % SAMPLES.length; pick.value = S.k; setPlay(false); load(SAMPLES[S.k]); S.t = T - 1; drawFrame(); };
+pick.onchange = () => { if (pick.value !== 'drawn') go(+pick.value); };
+$('prev').onclick = () => go(S.k - 1);
+$('next').onclick = () => go(S.k + 1);
+$('rnd').onclick = () => { go(Math.floor(Math.random() * SAMPLES.length)); S.t = 0; drawFrame(); setPlay(true); };
+
+// ---------- verification ----------
+function drawHeatmap(animate) {
+  const rows = [];
+  let cap = '';
+  for (const design of ['hush', 'base']) {
+    const rec = rtlRec(design), r = S.res[design];
+    if (!rec) continue;
+    const m = compareRtl(r, rec);
+    for (let b = 0; b < G; b++) rows.push(`<div><span>${design === 'hush' ? 'HUSH' : 'BASE'} b${b}</span>${Array.from({length: T}, (_, t) => `<i class="${m.mh[t * G + b] ? 'm' : 'x'}"></i>`).join('')}</div>`);
+    rows.push(`<div><span>${design === 'hush' ? 'HUSH' : 'BASE'} out</span>${Array.from({length: T}, (_, t) => `<i class="${m.mo[t] ? 'm' : 'x'}"></i>`).join('')}</div>`);
+    cap += `${design === 'hush' ? 'HUSH' : 'BASE'}: ${900 - m.bad} of 900 results identical, class ${m.cls ? 'equal' : 'differs'} (${rec.cls}), cycles ${m.cyc ? 'equal' : 'differ'} (${rec.cycles.toLocaleString('en-US')}). `;
+  }
+  $('hm').innerHTML = rows.length ? `<div class="hm">${rows.join('')}</div><p class="cap">columns: the 100 windows · green: browser result equals the RTL result</p>` : '';
+  if (animate && rows.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const lines = [...$('hm').querySelectorAll('.hm div')].map(d => [...d.querySelectorAll('i')]), keep = lines.map(l => l.map(i => i.className));
+    lines.forEach(l => l.forEach(i => i.className = '')); let t = 0;
+    const step = () => { lines.forEach((l, r) => l[t].className = keep[r][t]); if (++t < T) setTimeout(step, 12); }; step();
+  }
+  $('hmCap').textContent = rows.length ? `${S.sample.i === 'drawn' ? 'Your drawn digit' : 'Test digit ' + (S.sample.i + 1)}. ${cap}` :
+    (LIVE ? 'This digit has not been simulated on the RTL yet. Press the button below.' : 'RTL traces are stored for test digits 1–40. Pick one of those in Live inference, or start the local server to simulate any digit.');
+}
+$('chkAll').onclick = () => {
+  const rows = [];
+  let tot = {n: 0, bad: 0, cls: 0, cyc: 0};
+  for (const design of ['base', 'hush']) {
+    let n = 0, bad = 0, cls = 0, cyc = 0;
+    for (const k of Object.keys(D.rtl[design])) {
+      const m = compareRtl(run(design, SAMPLES[+k].act), D.rtl[design][k]); n++; bad += m.bad; cls += m.cls; cyc += m.cyc;
+    }
+    rows.push(`<tr><td>${design === 'hush' ? 'HUSH gentle' : 'BASE'}</td><td class="r num">${n}</td><td class="r num">${(n * 900).toLocaleString('en-US')}</td><td class="r num">${bad}</td><td class="r num">${cls}/${n}</td><td class="r num">${cyc}/${n}</td></tr>`);
+  }
+  $('allTab').innerHTML = `<thead><tr><th>Design</th><th class="r">Digits</th><th class="r">Results compared</th><th class="r">Mismatches</th><th class="r">Class equal</th><th class="r">Cycles equal</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+};
+$('chkSafe').onclick = () => {
+  let viol = 0, slept = 0, correct = 0;
+  for (const s of SAMPLES) { const r = run('hush', s.act); viol += r.viol; slept += r.slept; correct += r.cls === s.label; }
+  $('safeK').innerHTML = [[viol, 'spikes suppressed by the gate', true], [slept.toLocaleString('en-US'), 'sleeping neuron updates checked'], [`${correct}/${SAMPLES.length}`, 'digits classified correctly by HUSH']]
+    .map(([b, s, ok]) => `<div class="kpi${ok ? ' ok' : ''}"><b class="num">${b}</b><span>${s}</span></div>`).join('');
+};
+$('rtlNow').onclick = async () => {
+  if (!LIVE) { $('rtlNowCap').textContent = 'Needs the local server: python demo/serve.py, then open http://localhost:8765'; return; }
+  const btn = $('rtlNow'); btn.disabled = true; $('rtlNowCap').textContent = 'Simulating BASE and HUSH in Icarus Verilog…';
+  try {
+    const key = S.sample.i === 'drawn' ? 'drawn' : S.sample.i, t0 = performance.now();
+    for (const design of ['base', 'hush']) {
+      const res = await fetch('api/rtl', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({design, act: S.sample.act})});
+      if (!res.ok) throw new Error(await res.text());
+      S.liveRtl[design + ':' + key] = await res.json();
+    }
+    $('rtlNowCap').textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s (compile + simulate, both designs).`;
+    updateRtlTag(); drawHeatmap(true);
+  } catch (e) { $('rtlNowCap').textContent = 'Failed: ' + e.message; }
+  btn.disabled = false;
+};
+function paint(el, txt) {
+  el.innerHTML = esc(txt).split('\n').map(l => l.startsWith('VERDICT') ? `<b style="font-size:14px;color:${/PASS|FAIL, as it must/.test(l) ? '#6fdc9a' : '#ff7b6b'}">${l}</b>` : /\b(FAIL|FAILED|failed|Assert failed|mismatch)/.test(l) && !/\b0 failed\b/.test(l) ? `<span style="color:#ff7b6b">${l}</span>` : /\b(PASS|PASSED|passed|DONE \(PASS)/.test(l) ? `<span style="color:#6fdc9a">${l}</span>` : l).join('\n');
+}
+for (const b of document.querySelectorAll('[data-job]')) b.onclick = async () => {
+  const job = b.dataset.job, con = $('con');
+  if (!LIVE) { paint(con, (LOGS[job] || 'No recorded run.') + '\n\n[recorded run, 2 Dec 2026; start demo/serve.py to run it live]'); con.scrollTop = con.scrollHeight; return; }
+  for (const x of document.querySelectorAll('[data-job]')) x.disabled = true;
+  let txt = '';
+  paint(con, 'starting…');
+  try {
+    const res = await fetch('api/run?job=' + job), rd = res.body.getReader(), dec = new TextDecoder();
+    for (;;) { const {value, done} = await rd.read(); if (done) break; txt += dec.decode(value); paint(con, txt); con.scrollTop = con.scrollHeight; }
+  } catch (e) { paint(con, txt + '\nfailed: ' + e.message); }
+  for (const x of document.querySelectorAll('[data-job]')) x.disabled = false;
+};
+
+// ---------- results ----------
+const FRONT = [['BASE', 279.5, 98.21, 0.13, 1.00, 'l'], ['HUSH gentler', 159.8, 96.54, 0.07, 1.75, 'r'], ['HUSH gentle', 114.9, 95.74, 0.07, 2.44, 'l'], ['HUSH aggressive (6 ep.)', 82.9, 92.32, 0.68, 3.39, 'r']];
+const ENERGY = [['BASE', 42.49, 14.26], ['HUSH gentler', 23.74, 8.47], ['HUSH gentle', 18.44, 6.69], ['HUSH aggressive', 14.39, 5.44]];
+const ACT = [['1–9', 118, 53, 2.22], ['10–19', 195, 92, 2.12], ['20–29', 280, 143, 1.96], ['30–39', 362, 187, 1.94], ['40–59', 469, 260, 1.81], ['60+', 610, 384, 1.59]];
+const SOTA = [['Cheng et al., TCAS-I 2025', 'ZCU104', '98.11 %', '81.3k', '0.81 W dyn.', 'not available'], ['FeNN-DMA, 2025', 'KV260', '98.46 %', '55.0k', '0.53 W dyn.', 'not reported'],
+  ['Surrogates, Spikes and Sparsity, 2026', 'xcvu9p', '96.4 %', '—', '0.31 W', '5.9 ms'], ['Wu, Song & So, ICFPT 2023', 'ZCU102', '95.76 %', '39.7–165k', '0.33–0.37 W', '50 ms'],
+  ['HUSH gentler (this work)', 'XC7A100T', '96.54 %', '14.6k', '0.16 W total', '0.16 ms'], ['HUSH gentle (this work)', 'XC7A100T', '95.74 %', '14.6k', '0.16 W total', '0.11 ms']];
+function drawFront() {
+  const s = $('svgFront'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const L = 52, R = 18, Tp = 16, B = 44, x = v => L + (v - 50) / (300 - 50) * (W - L - R), y = v => Tp + (99 - v) / (99 - 91) * (H - Tp - B);
+  let h = '';
+  for (let v = 92; v <= 98; v += 2) h += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L - 8}" y="${y(v) + 5}" text-anchor="end" font-size="13" fill="var(--mute)">${v} %</text>`;
+  for (let v = 50; v <= 300; v += 50) h += `<text x="${x(v)}" y="${H - B + 20}" text-anchor="middle" font-size="13" fill="var(--mute)">${v}</text>`;
+  h += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="13" fill="var(--mute)">latency per inference (µs)</text>`;
+  h += `<polyline fill="none" stroke="var(--mute)" stroke-dasharray="3 4" points="${FRONT.map(f => x(f[1]) + ',' + y(f[2])).join(' ')}"/>`;
+  FRONT.forEach(([n, l, a, sd, sp, side], i) => {
+    const left = side === 'l' && (W >= 520 || i === 0), c = i === 0 ? 'var(--ink)' : 'var(--brick)', anc = left ? 'end' : 'start', dx = left ? -12 : 12;
+    h += `<line x1="${x(l)}" x2="${x(l)}" y1="${y(a - sd)}" y2="${y(a + sd)}" stroke="${c}" stroke-width="2"/><circle cx="${x(l)}" cy="${y(a)}" r="6" fill="${c}"/>`;
+    h += `<text x="${x(l) + dx}" y="${y(a) - 9}" text-anchor="${anc}" font-size="13.5" font-weight="700" fill="var(--ink)">${esc(n)}</text><text x="${x(l) + dx}" y="${y(a) + 9}" text-anchor="${anc}" font-size="13" fill="var(--mute)">${a} % · ${sp.toFixed(2)}×</text>`;
+  });
+  s.innerHTML = h;
+}
+new ResizeObserver(drawFront).observe($('figFront'));
+$('energy').innerHTML = ENERGY.map(([n, tot, dyn]) => `<div class="hrow"><span>${n}</span><div class="tr"><b style="width:${(tot - dyn) / 45 * 100}%;background:color-mix(in srgb,${n === 'BASE' ? 'var(--ink)' : 'var(--brick)'} 30%,transparent)"></b><b style="left:${(tot - dyn) / 45 * 100}%;width:${dyn / 45 * 100}%;background:${n === 'BASE' ? 'var(--ink)' : 'var(--brick)'};border-radius:0 4px 4px 0"></b></div><span class="num">${tot.toFixed(1)} µJ</span></div>`).join('') +
+  `<p class="cap">Spiker+ on the same chip: 254.5 µJ (off this scale). Two thirds of BASE's energy is static power over its latency.</p>`;
+$('act').innerHTML = ACT.map(([n, b, h, sp]) => `<div class="hrow"><span>${n} inputs</span><div class="tr"><b style="top:0;bottom:50%;width:${b / 620 * 100}%;background:var(--ink)"></b><b style="top:55%;bottom:0;width:${h / 620 * 100}%;background:var(--brick)"></b></div><span class="num">${sp.toFixed(2)}×</span></div>`).join('') +
+  `<p class="cap">upper bar BASE, lower bar HUSH gentle; right: speedup</p>`;
+$('sota').innerHTML = `<thead><tr><th>Design</th><th>FPGA</th><th class="r">Accuracy</th><th class="r">LUT</th><th class="r">Power</th><th class="r">Latency</th></tr></thead><tbody>` +
+  SOTA.map(r => `<tr${r[0].includes('this work') ? ' style="font-weight:700"' : ''}><td>${esc(r[0])}</td><td>${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${r[3]}</td><td class="r num">${r[4]}</td><td class="r num">${r[5]}</td></tr>`).join('') + '</tbody>';
+
+// ---------- architecture ----------
+const ARCH = [
+  ['fe', 'Stream front-end', 20, 60, false, 'Takes raw camera events (x, y, polarity), pools them 2×2 into the 578 inputs and removes repeats within a window. An end-of-window marker closes each 3 ms window; markers have reserved FIFO space, so an overloaded input can drop events but never hang the inference.'],
+  ['ring', 'Event ring', 200, 60, false, 'One RAMB18 holding 1,024 events and the start and end of every window. The hidden layer reads a window once it is closed.'],
+  ['etu', 'Envelope unit', 380, 60, true, 'For every sub-block c it adds up the proxy weights of the active inputs, D_c = Σ P_jc, and the mean-field drive q_c = Σ Q_jc, then forms E_c = sat(L(R_c) + max(0, D_c)). The gate is g_c = [E_c ≥ θ]. In batch mode it works one timestep ahead (two banks), so the gate costs about one cycle per timestep.'],
+  ['pq', 'P, Q tables', 560, 60, true, 'Computed offline from the weights: P = largest of a sub-block’s 8 weights for each input, Q = floor of their mean (Q ≤ P). One byte each per sub-block and input.'],
+  ['wc', 'Weight columns', 20, 200, false, 'Four 64-bit block-RAM columns, one per sub-block of a 32-lane block; one word holds the 8 INT8 weights of one sub-block for one input. A column is enabled only when its sub-block is awake: that is where the energy is saved.'],
+  ['pe', '32-lane PE', 200, 200, false, 'Four-stage pipeline: event read, index register, weight read, accumulate into 18-bit accumulators (wide enough that no sum of up to 578 INT8 weights can wrap). An awake block takes 8 + n cycles for n events; a fully asleep block takes 3.'],
+  ['fin', 'Finalise', 380, 200, false, 'Two stages: saturate to 16 bits, spike if U ≥ θ, subtract θ (soft reset). Sleeping lanes take L(V) + q_c instead, which cannot reach θ because q_c ≤ D_c.'],
+  ['st', 'V, R state', 560, 200, false, 'The 16-bit potentials of all neurons and, per sub-block, R_c = the exact maximum potential, refreshed every step through a balanced two-stage max tree. R_c is what makes the bound carry across time.'],
+  ['fifo', 'Spike FIFO', 20, 340, false, '32 entries. Hidden spikes are drained one per cycle into events for the output layer.'],
+  ['out', 'Output layer', 200, 340, false, 'The same layer module with the gate switched off, 10 used lanes. It runs one timestep behind the hidden layer and overlapped with it, so it adds almost no latency.'],
+  ['cls', 'Classifier', 380, 340, false, 'Integer decision: most output spikes; ties broken by the larger summed potential, then by the lower index. Identical to the golden model.'],
+];
+{
+  let h = `<defs><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>`;
+  const ln = d => `<path d="${d}" fill="none" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#aa)"/>`;
+  h += ln('M180 95H198') + ln('M360 95H378') + ln('M558 95H542') + ln('M180 235H198') + ln('M360 235H378') + ln('M540 228H558') + ln('M558 244H542') + ln('M290 130V160H100V198') + ln('M640 198V170H460V132') + ln('M460 270V300H100V338') + ln('M180 375H198') + ln('M360 375H378') + ln('M540 375H600');
+  h += `<path d="M440 130V198" fill="none" stroke="var(--brick)" stroke-width="2.5" marker-end="url(#aa)"/><path d="M420 130V150H130V198" fill="none" stroke="var(--brick)" stroke-width="2.5" marker-end="url(#aa)"/>`;
+  h += `<text x="608" y="380" font-size="14" font-weight="700" fill="var(--ink)">class</text><text x="20" y="436" font-size="13" fill="var(--brick)">Orange arrows: the gate g_c enables the weight columns and tells Finalise which lanes take the mean-field drive q_c.</text>`;
+  for (const [id, name, x, y, hu] of ARCH) h += `<g class="blk" data-id="${id}" tabindex="0" role="button" aria-label="${name}"><rect x="${x}" y="${y}" width="160" height="70" rx="9" fill="${hu ? 'var(--brick2)' : 'var(--panel)'}" stroke="${hu ? 'var(--brick)' : 'var(--ink)'}" stroke-width="1.5"/><text x="${x + 80}" y="${y + 41}" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${name}</text></g>`;
+  $('archSvg').innerHTML = h;
+  const sel = id => { const a = ARCH.find(r => r[0] === id); $('aTitle').textContent = a[1]; $('aBody').textContent = a[5]; for (const g of document.querySelectorAll('g.blk')) g.classList.toggle('sel', g.dataset.id === id); };
+  for (const g of document.querySelectorAll('g.blk')) { g.onclick = () => sel(g.dataset.id); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') sel(g.dataset.id); }; }
+  sel('etu');
+  $('resTab').innerHTML = '<thead><tr><th>Build (XC7A100T)</th><th class="r">LUT</th><th class="r">BRAM</th><th class="r">WNS</th></tr></thead><tbody>' +
+    [['BASE, power build', '7,745', '80', '+0.956 ns'], ['HUSH, power build', '13,885', '95', '+0.450 ns'], ['BASE, stream build', '8,736', '48.5', '+0.252 ns'], ['HUSH, stream build', '14,606', '62.5', '+0.256 ns']]
+      .map(r => `<tr><td>${r[0]}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${r[3]}</td></tr>`).join('') + '</tbody>';
+}
+
+// ---------- draw a digit (experimental) ----------
+const pad = $('pad'), pctx = pad.getContext('2d');
+pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280);
+let drawing = false, last = null;
+const pos = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 280, (e.clientY - r.top) / r.height * 280]; };
+pad.onpointerdown = e => { drawing = true; last = pos(e); pad.setPointerCapture(e.pointerId); };
+pad.onpointermove = e => {
+  if (!drawing) return; const p = pos(e);
+  pctx.strokeStyle = '#fff'; pctx.lineWidth = 26; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+  pctx.beginPath(); pctx.moveTo(last[0], last[1]); pctx.lineTo(p[0], p[1]); pctx.stroke(); last = p;
+};
+pad.onpointerup = () => { drawing = false; };
+$('clr').onclick = () => { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280); };
+function toEvents() {
+  // 28x28 grey image, centred by mass like MNIST, in a 34x34 frame
+  const tmp = document.createElement('canvas'); tmp.width = 28; tmp.height = 28;
+  const tc = tmp.getContext('2d'); tc.drawImage(pad, 0, 0, 28, 28);
+  const px = tc.getImageData(0, 0, 28, 28).data, I = new Float32Array(34 * 34);
+  let sx = 0, sy = 0, sm = 0;
+  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const v = px[(y * 28 + x) * 4] / 255; sx += x * v; sy += y * v; sm += v; }
+  const ox = sm ? Math.round(13.5 - sx / sm) : 0, oy = sm ? Math.round(13.5 - sy / sm) : 0;
+  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+    const X = x + ox + 3, Y = y + oy + 3; if (X >= 0 && X < 34 && Y >= 0 && Y < 34) I[Y * 34 + X] = px[(y * 28 + x) * 4] / 255;
+  }
+  const at = (X, Y) => { const x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, g = (a, b) => (a < 0 || b < 0 || a > 33 || b > 33) ? 0 : I[b * 34 + a];
+    return g(x0, y0) * (1 - fx) * (1 - fy) + g(x0 + 1, y0) * fx * (1 - fy) + g(x0, y0 + 1) * (1 - fx) * fy + g(x0 + 1, y0 + 1) * fx * fy; };
+  const path = [[0, 0], [1.5, 3], [3, 0], [0, 0]];                        // three saccades, 100 ms each
+  const ref = new Float32Array(34 * 34), act = Array.from({length: T}, () => new Set());
+  const lg = v => Math.log(0.15 + v);
+  for (let p = 0; p < 34 * 34; p++) ref[p] = lg(I[p]);
+  for (let ms = 1; ms <= 300; ms++) {
+    const seg = Math.min(2, Math.floor((ms - 1) / 100)), f = (ms - seg * 100) / 100, a = path[seg], b = path[seg + 1];
+    const dx = a[0] + (b[0] - a[0]) * f, dy = a[1] + (b[1] - a[1]) * f, t = Math.min(T - 1, Math.floor((ms - 1) / 3));
+    for (let y = 0; y < 34; y++) for (let x = 0; x < 34; x++) {
+      const p = y * 34 + x, l = lg(at(x - dx, y - dy)), d = l - ref[p];
+      if (Math.abs(d) > 0.3) { const pol = d > 0 ? 1 : 0; act[t].add(pol * 289 + (y >> 1) * 17 + (x >> 1)); ref[p] = l; }
+    }
+  }
+  return act.map(s => Array.from(s).sort((a, b) => a - b));
+}
+$('go').onclick = () => {
+  const act = toEvents(), tot = act.reduce((s, a) => s + a.length, 0);
+  const ctx = $('evprev').getContext('2d'), img = ctx.createImageData(17, 17), acc = new Float32Array(289 * 2);
+  for (const a of act) for (const j of a) acc[j]++;
+  const mx = Math.max(1, ...acc), on = hex(css('--brick')), off = hex(css('--ink')), bg = hex(css('--stone'));
+  for (let p = 0; p < 289; p++) {
+    const fo = acc[289 + p] / mx, ff = acc[p] / mx, c = fo >= ff ? on : off, f = Math.min(1, Math.max(fo, ff) * 1.4);
+    for (let ch = 0; ch < 3; ch++) img.data[p * 4 + ch] = Math.round(bg[ch] + (c[ch] - bg[ch]) * f); img.data[p * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  $('drawCap').textContent = `${tot.toLocaleString('en-US')} pooled input events over 100 windows. Opening it in Live inference…`;
+  setPlay(false); load({i: 'drawn', label: null, act}); pick.value = 'drawn'; S.liveRtl['base:drawn'] = S.liveRtl['hush:drawn'] = undefined; updateRtlTag();
+  setTimeout(() => { location.hash = 'live'; S.t = 0; drawFrame(); setPlay(true); }, 600);
+};
+
+// ---------- routing, boot ----------
+const VIEWS = ['live', 'verify', 'results', 'architecture', 'draw'];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'live';
+  for (const id of VIEWS) $(id).classList.toggle('on', id === v);
+  for (const a of $('nav').children) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v), a.getAttribute('href') === '#' + v ? a.setAttribute('aria-current', 'page') : 0;
+  if (v === 'results') drawFront();
+  if (v === 'verify' && S.sample) drawHeatmap(true);
+}
+addEventListener('hashchange', route);
+go(0); S.t = 27; drawFrame();
+route();
+fetch('api/ping').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !j.ok) return;
+  LIVE = true; const m = $('mode'); m.textContent = 'Live tools connected'; m.className = 'mode live';
+  $('runCap').textContent = `Runs live on this computer: Icarus ${j.iverilog ? 'found' : 'missing'}, SymbiYosys ${j.sby ? 'found' : 'missing'}${j.via_wsl ? ' (through WSL)' : ''}.`;
+  updateRtlTag(); drawHeatmap();
+}).catch(() => {});
+}
+</script>
+</body>
+</html>
