@@ -9,7 +9,7 @@ local server runs.
 | Verification | Bit-for-bit comparison of the browser model with stored RTL simulations: 40 digits per design, 900 results each. A shadow ungated update counts suppressed spikes over all 200 digits. With the server running, the page also simulates any digit (including a drawn one) on the RTL, and runs the random RTL regression, the property tests, the full-width formal proof and the proof of an unsafe mutant. |
 | Results | Accuracy against latency, energy split, speedup against input activity, published designs. |
 | Architecture | Clickable block diagram and resources. |
-| Draw a digit | Experimental: the drawing is normalised like MNIST and turned into camera events by a sensor model calibrated against the real recordings (`calibrate_events.py`). On 1,000 MNIST test images converted this way: HUSH 91.2 %, BASE 95.7 % (real recordings of the same images: 95.3 %, 98.1 %). Hand-drawn test: 50 of 50 mouse-drawn digits (0–9, five sizes, positions and slants each) correct on both designs. |
+| Write a number | Experimental: a number from 0 to 99 written on the pad is split into its digits by their strokes; each digit is normalised like MNIST, turned into camera events by a sensor model calibrated against the real recordings (`calibrate_events.py`) and classified in its own inference. On 1,000 MNIST test digits converted this way: HUSH 91.2 %, BASE 95.7 % (real recordings of the same digits: 95.3 %, 98.1 %). Hand-written test in the browser: all 100 numbers 00–99 (normal, close and very close spacing) and 0–9 read correctly on both designs. |
 
 ## Files
 

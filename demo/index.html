@@ -110,11 +110,16 @@ svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
 .arch g.blk{cursor:pointer}
 .arch g.blk:hover rect,.arch g.blk.sel rect{stroke:var(--brick);stroke-width:2.5}
 .drawbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-#pad{width:100%;max-width:420px;aspect-ratio:1;background:#000;border-radius:10px;touch-action:none;cursor:crosshair;display:block}
-#evprev{width:100%;aspect-ratio:1;background:var(--stone);border-radius:10px;image-rendering:pixelated;display:block}
+#pad{width:100%;max-width:860px;aspect-ratio:2/1;background:#000;border-radius:10px;touch-action:none;cursor:crosshair;display:block}
+.digits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:16px}
+.dcard .pv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.dcard canvas{width:100%;aspect-ratio:1;border-radius:8px;image-rendering:pixelated;display:block}
+.numres{margin-top:16px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-items:center}
+.numres .big{font-size:clamp(56px,8vw,88px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.numres .cap{grid-column:1/-1;margin:0}
 .note{font-size:14px;color:var(--mute);margin-top:8px}
 @media(max-width:980px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3 .diep{grid-column:1/-1;order:-1}}
-@media(max-width:700px){.grid3,.grid2,.drawbox{grid-template-columns:minmax(0,1fr)}.lane{grid-template-columns:5.5em minmax(0,1fr)}.lane .vv{grid-column:2}nav{margin-left:0}.hm div{grid-template-columns:4.8em repeat(100,minmax(0,1fr))}.hm span{font-size:11.5px}}
+@media(max-width:700px){.numres{grid-template-columns:minmax(0,1fr)}.grid3,.grid2,.drawbox{grid-template-columns:minmax(0,1fr)}.lane{grid-template-columns:5.5em minmax(0,1fr)}.lane .vv{grid-column:2}nav{margin-left:0}.hm div{grid-template-columns:4.8em repeat(100,minmax(0,1fr))}.hm span{font-size:11.5px}}
 .hm span{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.tile,.orow .tr b{transition:none}}
 </style>
@@ -123,7 +128,7 @@ svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
 <header><div class="wrap">
   <div class="brand"><b>HUSH Live</b><span>SNN accelerator · Artix-7 · 100 MHz</span><span class="mode" id="mode">Recorded runs</span></div>
   <nav id="nav">
-    <a href="#live">Live inference</a><a href="#verify">Verification</a><a href="#results">Results</a><a href="#architecture">Architecture</a><a href="#draw">Draw a digit</a>
+    <a href="#live">Live inference</a><a href="#verify">Verification</a><a href="#results">Results</a><a href="#architecture">Architecture</a><a href="#draw">Write a number</a>
   </nav>
 </div></header>
 <main class="wrap">
@@ -253,17 +258,15 @@ svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
 </section>
 
 <section id="draw">
-  <h1>Draw a digit and send it through the chip <span class="tag exp" style="vertical-align:middle">experimental</span></h1>
-  <p class="lead">Your drawing is normalised the way MNIST digits are, then turned into camera events by a model of the N-MNIST recording set-up calibrated against the real recordings (saccade path and timing measured from them). On 1,000 MNIST test images converted this way, HUSH recognises 91.2 % and BASE 95.7 %; the real recordings of the same images give 95.3 % and 98.1 %. All ten digits are recognised; 4 and 5 are the hardest (about 80 %). A drawing is still not a recording, so an occasional miss is possible; the hardware behaviour (gating, safety, cycles) is exact either way.</p>
-  <div class="drawbox">
-    <div class="panel"><h2>Draw</h2><canvas id="pad" width="280" height="280"></canvas><div class="bar" style="margin-top:10px"><button class="btn" id="clr">Clear</button><button class="btn pri" id="go">Convert and run</button></div><p class="note">Draw one digit, any size; it is rescaled and centred for you. Write it as you would on paper (a 7 without a cross-bar, a 1 as a single stroke).</p></div>
-    <div class="panel"><h2>What the chip receives</h2>
-      <div class="grid2" style="gap:12px"><div><canvas id="mnprev" width="28" height="28" style="width:100%;aspect-ratio:1;background:#000;border-radius:8px;image-rendering:pixelated;display:block"></canvas><p class="cap">normalised like MNIST: 20×20 box, centred by mass</p></div>
-      <div><canvas id="evprev" width="17" height="17"></canvas><p class="cap">camera events, all 100 windows, pooled 17×17</p></div></div>
-      <p class="cap" id="drawCap">Draw a digit, then press Convert and run.</p>
-      <div class="verdict" id="drawRes"></div>
-      <div class="bar" style="margin-top:10px"><button class="btn pri" id="golive">Watch it in Live inference</button></div></div>
+  <h1>Write a number from 0 to 99 and send it through the chip <span class="tag exp" style="vertical-align:middle">experimental</span></h1>
+  <p class="lead">The drawing is split into its digits by their strokes; the chip classifies each digit in its own inference, and the number is read left to right. Each digit is normalised the way MNIST digits are, then turned into camera events by a model of the N-MNIST recording set-up calibrated against the real recordings. On 1,000 MNIST test digits converted this way, HUSH recognises 91.2 % and BASE 95.7 % (real recordings of the same digits: 95.3 % and 98.1 %); 4 and 5 are the hardest. The hardware behaviour (gating, safety, cycles) is exact either way.</p>
+  <div class="panel">
+    <h2>Write</h2>
+    <canvas id="pad" width="560" height="280"></canvas>
+    <div class="bar" style="margin-top:10px"><button class="btn" id="undo">Undo stroke</button><button class="btn" id="clr">Clear</button><button class="btn pri" id="go">Read the number</button><span class="note" style="margin:0">One or two digits, side by side with a small gap. Write them as on paper.</span></div>
   </div>
+  <div class="numres" id="numRes"><p class="cap">Write a number, then press Read the number.</p></div>
+  <div class="digits" id="digits"></div>
 </section>
 </main>
 <script src="data/demo_data.js"></script>
@@ -636,9 +639,10 @@ const ARCH = [
 const pad = $('pad'), pctx = pad.getContext('2d');
 const strokes = [];
 let drawing = false;
-const blank = () => { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280); };
+const PW_ = 560, PH_ = 280, blank = () => { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, PW_, PH_); };
+const redraw = () => { blank(); for (const st of strokes) { ink(st.slice(0, 1)); for (let i = 1; i < st.length; i++) ink(st.slice(i - 1, i + 1)); } };
 blank();
-const pos = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 280, (e.clientY - r.top) / r.height * 280]; };
+const pos = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * PW_, (e.clientY - r.top) / r.height * PH_]; };
 const ink = (pts) => {
   pctx.strokeStyle = '#fff'; pctx.fillStyle = '#fff'; pctx.lineWidth = 22; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
   if (pts.length === 1) { pctx.beginPath(); pctx.arc(pts[0][0], pts[0][1], 11, 0, 7); pctx.fill(); return; }
@@ -648,10 +652,11 @@ pad.onpointerdown = e => { drawing = true; strokes.push([pos(e)]); pad.setPointe
 pad.onpointermove = e => { if (!drawing) return; strokes.at(-1).push(pos(e)); const st = strokes.at(-1); ink(st.slice(-2)); };
 pad.onpointerup = () => { drawing = false; };
 $('clr').onclick = () => { strokes.length = 0; blank(); };
+$('undo').onclick = () => { strokes.pop(); redraw(); };
 const EV = {LW: 2.4, C: 0.35, EPS: 0.3,
   V: [[0.5, 0.5], [2.225, 7.4], [6.25, 1.65], [0.5, 0.5]],             // measured triangle, scaled 1.15 about its start
   S: [[5, 88], [100, 205], [215, 298]]};                               // saccade start and end, ms
-function mnistImage() {
+function mnistImage(strokes) {
   const pts = strokes.flat(); if (!pts.length) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -709,28 +714,80 @@ function emulateEvents(I) {
   }
   return act.map(s => Array.from(s).sort((a, b) => a - b));
 }
-window.__hush = {emulateEvents, run, mnistImage, EV};                       // used by the automated tests
-$('go').onclick = () => {
-  const I = mnistImage();
-  if (!I) { $('drawCap').textContent = 'Draw a digit first.'; return; }
-  const mctx = $('mnprev').getContext('2d'), mimg = mctx.createImageData(28, 28);
-  for (let k = 0; k < 784; k++) { const v = Math.round(I[k] * 255); mimg.data.set([v, v, v, 255], k * 4); }
-  mctx.putImageData(mimg, 0, 0);
-  const act = emulateEvents(I), tot = act.reduce((s, a) => s + a.length, 0);
-  const ctx = $('evprev').getContext('2d'), img = ctx.createImageData(17, 17), acc = new Float32Array(289 * 2);
+window.__hush = {emulateEvents, run, mnistImage, EV, splitDigits, readNumber: () => readNumber()};                       // used by the automated tests
+// Split the strokes into digits: strokes whose horizontal extents overlap belong to the same digit (so a
+// two-stroke 4 stays together); more than two groups are merged at their smallest gaps; one wide group of
+// several strokes is split at the widest gap between stroke centres.
+function splitDigits(st) {
+  const box = s => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [x, y] of s) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return {x0, x1, y0, y1}; };
+  const items = st.filter(s => s.length).map(s => ({s, b: box(s)})).sort((a, b) => a.b.x0 - b.b.x0);
+  if (!items.length) return [];
+  let groups = [];
+  for (const it of items) {
+    const g = groups.at(-1);
+    if (g && it.b.x0 <= g.x1 + 6) { g.items.push(it); g.x1 = Math.max(g.x1, it.b.x1); } else groups.push({items: [it], x0: it.b.x0, x1: it.b.x1});
+  }
+  while (groups.length > 2) {
+    let k = 0, best = Infinity;
+    for (let i = 0; i + 1 < groups.length; i++) { const gap = groups[i + 1].x0 - groups[i].x1; if (gap < best) { best = gap; k = i; } }
+    groups.splice(k, 2, {items: groups[k].items.concat(groups[k + 1].items), x0: groups[k].x0, x1: Math.max(groups[k].x1, groups[k + 1].x1)});
+  }
+  if (groups.length === 1 && groups[0].items.length > 1) {
+    const all = groups[0].items, y0 = Math.min(...all.map(i => i.b.y0)), y1 = Math.max(...all.map(i => i.b.y1));
+    const w = groups[0].x1 - groups[0].x0, h = y1 - y0;
+    if (w > 1.3 * h) {
+      const cs = all.map(i => (i.b.x0 + i.b.x1) / 2).sort((a, b) => a - b);
+      let k = -1, gap = 0; for (let i = 0; i + 1 < cs.length; i++) if (cs[i + 1] - cs[i] > gap) { gap = cs[i + 1] - cs[i]; k = i; }
+      if (gap > 0.35 * h) { const cut = (cs[k] + cs[k + 1]) / 2; groups = [all.filter(i => (i.b.x0 + i.b.x1) / 2 <= cut), all.filter(i => (i.b.x0 + i.b.x1) / 2 > cut)].map(items => ({items})); }
+    }
+  }
+  return groups.map(g => g.items.map(i => i.s));
+}
+const DIG = [];
+function readNumber() {
+  DIG.length = 0;
+  for (const p of splitDigits(strokes)) {
+    const I = mnistImage(p), act = emulateEvents(I);
+    DIG.push({I, act, h: run('hush', act), b: run('base', act)});
+  }
+  return DIG.map(d => [d.h.cls, d.b.cls]);
+}
+function paintImg(cv, I) {
+  const c = cv.getContext('2d'), im = c.createImageData(28, 28);
+  for (let k = 0; k < 784; k++) { const v = Math.round(I[k] * 255); im.data.set([v, v, v, 255], k * 4); }
+  c.putImageData(im, 0, 0);
+}
+function paintEv(cv, act) {
+  const c = cv.getContext('2d'), im = c.createImageData(17, 17), acc = new Float32Array(578);
   for (const a of act) for (const j of a) acc[j]++;
   const mx = Math.max(1, ...acc), up = hex(css('--brick')), dn = hex(css('--ink')), bg = hex(css('--stone'));
   for (let p = 0; p < 289; p++) {
-    const fu = acc[p] / mx, fd = acc[289 + p] / mx, c = fu >= fd ? up : dn, f = Math.min(1, Math.max(fu, fd) * 1.4);
-    for (let ch = 0; ch < 3; ch++) img.data[p * 4 + ch] = Math.round(bg[ch] + (c[ch] - bg[ch]) * f); img.data[p * 4 + 3] = 255;
+    const fu = acc[p] / mx, fd = acc[289 + p] / mx, col = fu >= fd ? up : dn, f = Math.min(1, Math.max(fu, fd) * 1.4);
+    for (let ch = 0; ch < 3; ch++) im.data[p * 4 + ch] = Math.round(bg[ch] + (col[ch] - bg[ch]) * f);
+    im.data[p * 4 + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
-  const rh = run('hush', act), rb = run('base', act);
-  $('drawRes').innerHTML = [['HUSH', rh], ['BASE', rb]].map(([n, r]) => `<div><b>${n}</b>: ${top3(r)}</div>`).join('');
-  $('drawCap').textContent = `${tot.toLocaleString('en-US')} pooled input events over 100 windows (real recordings: about 2,650).`;
-  setPlay(false); load({i: 'drawn', label: null, act}); pick.value = 'drawn'; S.liveRtl['base:drawn'] = S.liveRtl['hush:drawn'] = undefined; updateRtlTag();
+  c.putImageData(im, 0, 0);
+}
+function loadDigit(k) {
+  setPlay(false); load({i: 'drawn', label: null, act: DIG[k].act}); pick.value = 'drawn';
+  pick.options[0].textContent = DIG.length > 1 ? `Your number, digit ${k + 1}` : 'Your drawn digit';
+  S.liveRtl['base:drawn'] = S.liveRtl['hush:drawn'] = undefined; updateRtlTag();
+}
+$('go').onclick = () => {
+  if (!strokes.length) { $('numRes').innerHTML = '<p class="cap">Write a number first.</p>'; return; }
+  readNumber();
+  const nH = DIG.map(d => d.h.cls).join(''), nB = DIG.map(d => d.b.cls).join('');
+  const usH = DIG.reduce((s, d) => s + d.h.cycles, 0) / 100, usB = DIG.reduce((s, d) => s + d.b.cycles, 0) / 100;
+  $('numRes').innerHTML = `<span class="big">${nH}</span><div><div style="font-size:18px"><b>HUSH reads ${nH}</b> · BASE reads ${nB}</div>` +
+    `<div class="cap">${DIG.length} digit${DIG.length > 1 ? 's, 2 inferences' : ', 1 inference'} · HUSH ${usH.toFixed(1)} µs and ${(PW.hush * usH / 1000).toFixed(1)} µJ · BASE ${usB.toFixed(1)} µs and ${(PW.base * usB / 1000).toFixed(1)} µJ · HUSH ${(usB / usH).toFixed(2)}× faster</div></div>`;
+  $('digits').innerHTML = DIG.map((d, k) => `<div class="panel dcard"><h2>Digit ${k + 1}: HUSH ${d.h.cls}, BASE ${d.b.cls}</h2>
+    <div class="pv"><div><canvas id="mi${k}" width="28" height="28" style="background:#000"></canvas><p class="cap">normalised like MNIST</p></div><div><canvas id="ev${k}" width="17" height="17" style="background:var(--stone)"></canvas><p class="cap">camera events, pooled 17×17</p></div></div>
+    <div class="verdict"><div><b>HUSH</b>: ${top3(d.h)}</div><div><b>BASE</b>: ${top3(d.b)}</div></div>
+    <div class="bar" style="margin-top:10px"><button class="btn pri" data-watch="${k}">Watch digit ${k + 1} in Live inference</button></div></div>`).join('');
+  DIG.forEach((d, k) => { paintImg($('mi' + k), d.I); paintEv($('ev' + k), d.act); });
+  for (const b of document.querySelectorAll('[data-watch]')) b.onclick = () => { loadDigit(+b.dataset.watch); location.hash = 'live'; S.t = 0; drawFrame(); setPlay(true); };
+  loadDigit(0);
 };
-$('golive').onclick = () => { if (S.sample && S.sample.i === 'drawn') { location.hash = 'live'; S.t = 0; drawFrame(); setPlay(true); } };
 function top3(r) {
   const cnt = new Array(NOUT).fill(0);
   for (let t = 0; t < T; t++) for (let o = 0; o < NOUT; o++) cnt[o] += r.os[t * 32 + o];
