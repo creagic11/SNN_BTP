@@ -9,7 +9,7 @@ local server runs.
 | Verification | Bit-for-bit comparison of the browser model with stored RTL simulations: 40 digits per design, 900 results each. A shadow ungated update counts suppressed spikes over all 200 digits. With the server running, the page also simulates any digit (including a drawn one) on the RTL, and runs the random RTL regression, the property tests, the full-width formal proof and the proof of an unsafe mutant. |
 | Results | Accuracy against latency, energy split, speedup against input activity, published designs. |
 | Architecture | Clickable block diagram and resources. |
-| Draw a digit | Experimental: a drawing turned into camera events by simulating N-MNIST's three saccades, then run like a test digit. |
+| Draw a digit | Experimental: the drawing is normalised like MNIST and turned into camera events by a sensor model calibrated against the real recordings (`calibrate_events.py`). On 1,000 MNIST test images converted this way: HUSH 91.2 %, BASE 95.7 % (real recordings of the same images: 95.3 %, 98.1 %). Hand-drawn test: 50 of 50 mouse-drawn digits (0–9, five sizes, positions and slants each) correct on both designs. |
 
 ## Files
 
@@ -19,6 +19,7 @@ local server runs.
 | `data/demo_data.js` | Weights of BASE (`results/nmnist_T100_ft12_ctrl`) and HUSH gentle (`results/nmnist_T100_mf_e05_d025_ep12`), 200 N-MNIST test recordings, and the RTL results of the first 40 for both designs. Built by `build_data.py`, which checks every stored RTL result against the golden model. |
 | `data/logs.js` | Recorded output of the four test suites, shown when no server is running. Built by `record_logs.py`. |
 | `serve.py` | Local server: serves the page and runs Icarus Verilog, pytest and SymbiYosys on request. |
+| `calibrate_events.py` | Measures the N-MNIST saccade trajectory from the real recordings and validates the drawing converter on MNIST test images. |
 
 ## Running it on the laptop
 

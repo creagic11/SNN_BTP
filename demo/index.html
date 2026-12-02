@@ -111,7 +111,7 @@ svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
 .arch g.blk:hover rect,.arch g.blk.sel rect{stroke:var(--brick);stroke-width:2.5}
 .drawbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 #pad{width:100%;max-width:420px;aspect-ratio:1;background:#000;border-radius:10px;touch-action:none;cursor:crosshair;display:block}
-#evprev{width:100%;max-width:420px;aspect-ratio:1;background:var(--stone);border-radius:10px;image-rendering:pixelated;display:block}
+#evprev{width:100%;aspect-ratio:1;background:var(--stone);border-radius:10px;image-rendering:pixelated;display:block}
 .note{font-size:14px;color:var(--mute);margin-top:8px}
 @media(max-width:980px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3 .diep{grid-column:1/-1;order:-1}}
 @media(max-width:700px){.grid3,.grid2,.drawbox{grid-template-columns:minmax(0,1fr)}.lane{grid-template-columns:5.5em minmax(0,1fr)}.lane .vv{grid-column:2}nav{margin-left:0}.hm div{grid-template-columns:4.8em repeat(100,minmax(0,1fr))}.hm span{font-size:11.5px}}
@@ -254,10 +254,15 @@ svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
 
 <section id="draw">
   <h1>Draw a digit and send it through the chip <span class="tag exp" style="vertical-align:middle">experimental</span></h1>
-  <p class="lead">Your drawing is turned into camera events by simulating N-MNIST's three saccades: the image moves along a small triangle for 300 ms and every pixel whose brightness changes emits an event. This is outside the recorded data the network was trained on, so the class may be wrong; the hardware behaviour (gating, safety, cycles) is still exact.</p>
+  <p class="lead">Your drawing is normalised the way MNIST digits are, then turned into camera events by a model of the N-MNIST recording set-up calibrated against the real recordings (saccade path and timing measured from them). On 1,000 MNIST test images converted this way, HUSH recognises 91.2 % and BASE 95.7 %; the real recordings of the same images give 95.3 % and 98.1 %. All ten digits are recognised; 4 and 5 are the hardest (about 80 %). A drawing is still not a recording, so an occasional miss is possible; the hardware behaviour (gating, safety, cycles) is exact either way.</p>
   <div class="drawbox">
-    <div class="panel"><h2>Draw</h2><canvas id="pad" width="280" height="280"></canvas><div class="bar" style="margin-top:10px"><button class="btn" id="clr">Clear</button><button class="btn pri" id="go">Convert and run</button></div><p class="note">Draw large and centred, with a thick stroke.</p></div>
-    <div class="panel"><h2>Generated events</h2><canvas id="evprev" width="17" height="17"></canvas><p class="cap" id="drawCap">All 100 windows accumulated, pooled to 17×17.</p></div>
+    <div class="panel"><h2>Draw</h2><canvas id="pad" width="280" height="280"></canvas><div class="bar" style="margin-top:10px"><button class="btn" id="clr">Clear</button><button class="btn pri" id="go">Convert and run</button></div><p class="note">Draw one digit, any size; it is rescaled and centred for you. Write it as you would on paper (a 7 without a cross-bar, a 1 as a single stroke).</p></div>
+    <div class="panel"><h2>What the chip receives</h2>
+      <div class="grid2" style="gap:12px"><div><canvas id="mnprev" width="28" height="28" style="width:100%;aspect-ratio:1;background:#000;border-radius:8px;image-rendering:pixelated;display:block"></canvas><p class="cap">normalised like MNIST: 20×20 box, centred by mass</p></div>
+      <div><canvas id="evprev" width="17" height="17"></canvas><p class="cap">camera events, all 100 windows, pooled 17×17</p></div></div>
+      <p class="cap" id="drawCap">Draw a digit, then press Convert and run.</p>
+      <div class="verdict" id="drawRes"></div>
+      <div class="bar" style="margin-top:10px"><button class="btn pri" id="golive">Watch it in Live inference</button></div></div>
   </div>
 </section>
 </main>
@@ -625,59 +630,113 @@ const ARCH = [
 }
 
 // ---------- draw a digit (experimental) ----------
+// The drawing is normalised like MNIST (ink fitted into a 20x20 box, centred by mass in 28x28, MNIST-like stroke),
+// then converted into camera events by an N-MNIST sensor model calibrated against the real recordings
+// (demo/calibrate_events.py): measured saccade triangle and min-jerk timing, log-intensity events.
 const pad = $('pad'), pctx = pad.getContext('2d');
-pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280);
-let drawing = false, last = null;
+const strokes = [];
+let drawing = false;
+const blank = () => { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280); };
+blank();
 const pos = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 280, (e.clientY - r.top) / r.height * 280]; };
-pad.onpointerdown = e => { drawing = true; last = pos(e); pad.setPointerCapture(e.pointerId); };
-pad.onpointermove = e => {
-  if (!drawing) return; const p = pos(e);
-  pctx.strokeStyle = '#fff'; pctx.lineWidth = 26; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
-  pctx.beginPath(); pctx.moveTo(last[0], last[1]); pctx.lineTo(p[0], p[1]); pctx.stroke(); last = p;
+const ink = (pts) => {
+  pctx.strokeStyle = '#fff'; pctx.fillStyle = '#fff'; pctx.lineWidth = 22; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+  if (pts.length === 1) { pctx.beginPath(); pctx.arc(pts[0][0], pts[0][1], 11, 0, 7); pctx.fill(); return; }
+  pctx.beginPath(); pctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) pctx.lineTo(q[0], q[1]); pctx.stroke();
 };
+pad.onpointerdown = e => { drawing = true; strokes.push([pos(e)]); pad.setPointerCapture(e.pointerId); ink(strokes.at(-1)); };
+pad.onpointermove = e => { if (!drawing) return; strokes.at(-1).push(pos(e)); const st = strokes.at(-1); ink(st.slice(-2)); };
 pad.onpointerup = () => { drawing = false; };
-$('clr').onclick = () => { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280); };
-function toEvents() {
-  // 28x28 grey image, centred by mass like MNIST, in a 34x34 frame
-  const tmp = document.createElement('canvas'); tmp.width = 28; tmp.height = 28;
-  const tc = tmp.getContext('2d'); tc.drawImage(pad, 0, 0, 28, 28);
-  const px = tc.getImageData(0, 0, 28, 28).data, I = new Float32Array(34 * 34);
-  let sx = 0, sy = 0, sm = 0;
-  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const v = px[(y * 28 + x) * 4] / 255; sx += x * v; sy += y * v; sm += v; }
-  const ox = sm ? Math.round(13.5 - sx / sm) : 0, oy = sm ? Math.round(13.5 - sy / sm) : 0;
-  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
-    const X = x + ox + 3, Y = y + oy + 3; if (X >= 0 && X < 34 && Y >= 0 && Y < 34) I[Y * 34 + X] = px[(y * 28 + x) * 4] / 255;
-  }
-  const at = (X, Y) => { const x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, g = (a, b) => (a < 0 || b < 0 || a > 33 || b > 33) ? 0 : I[b * 34 + a];
-    return g(x0, y0) * (1 - fx) * (1 - fy) + g(x0 + 1, y0) * fx * (1 - fy) + g(x0, y0 + 1) * (1 - fx) * fy + g(x0 + 1, y0 + 1) * fx * fy; };
-  const path = [[0, 0], [1.5, 3], [3, 0], [0, 0]];                        // three saccades, 100 ms each
-  const ref = new Float32Array(34 * 34), act = Array.from({length: T}, () => new Set());
-  const lg = v => Math.log(0.15 + v);
-  for (let p = 0; p < 34 * 34; p++) ref[p] = lg(I[p]);
-  for (let ms = 1; ms <= 300; ms++) {
-    const seg = Math.min(2, Math.floor((ms - 1) / 100)), f = (ms - seg * 100) / 100, a = path[seg], b = path[seg + 1];
-    const dx = a[0] + (b[0] - a[0]) * f, dy = a[1] + (b[1] - a[1]) * f, t = Math.min(T - 1, Math.floor((ms - 1) / 3));
+$('clr').onclick = () => { strokes.length = 0; blank(); };
+const EV = {LW: 2.4, C: 0.35, EPS: 0.3,
+  V: [[0.5, 0.5], [2.225, 7.4], [6.25, 1.65], [0.5, 0.5]],             // measured triangle, scaled 1.15 about its start
+  S: [[5, 88], [100, 205], [215, 298]]};                               // saccade start and end, ms
+function mnistImage() {
+  const pts = strokes.flat(); if (!pts.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const sc = (20 - EV.LW) / Math.max(x1 - x0, y1 - y0, 1), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const c = document.createElement('canvas'); c.width = c.height = 28; const g = c.getContext('2d', {willReadFrequently: true});
+  const render = (ox, oy) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, 28, 28); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = EV.LW; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const st of strokes) {
+      const P = st.map(([x, y]) => [(x - cx) * sc + 14 + ox, (y - cy) * sc + 14 + oy]);
+      g.beginPath();
+      if (P.length === 1) { g.arc(P[0][0], P[0][1], EV.LW / 2, 0, 7); g.fill(); continue; }
+      g.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) g.lineTo(q[0], q[1]); g.stroke();
+    }
+    const d = g.getImageData(0, 0, 28, 28).data, I = new Float64Array(784);
+    for (let k = 0; k < 784; k++) I[k] = d[k * 4] / 255;
+    return I;
+  };
+  let I = render(0, 0), m = 0, mx = 0, my = 0;
+  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const v = I[y * 28 + x]; m += v; mx += x * v; my += y * v; }
+  if (m > 0) I = render(14 - mx / m, 14 - my / m);                  // centre of mass at (14, 14), as in MNIST
+  return I;
+}
+function emulateEvents(I) {
+  const path = ms => {
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = EV.S[k];
+      if (ms < a) return EV.V[k];
+      if (ms <= b) { const u = (ms - a) / (b - a), s = 10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5;
+        return [EV.V[k][0] + (EV.V[k + 1][0] - EV.V[k][0]) * s, EV.V[k][1] + (EV.V[k + 1][1] - EV.V[k][1]) * s]; }
+    }
+    return EV.V[3];
+  };
+  const g = (a, b) => (a < 0 || b < 0 || a > 27 || b > 27) ? 0 : I[b * 28 + a];
+  const frame = (dx, dy) => {
+    const L = new Float64Array(34 * 34);
     for (let y = 0; y < 34; y++) for (let x = 0; x < 34; x++) {
-      const p = y * 34 + x, l = lg(at(x - dx, y - dy)), d = l - ref[p];
-      if (Math.abs(d) > 0.3) { const pol = d > 0 ? 1 : 0; act[t].add(pol * 289 + (y >> 1) * 17 + (x >> 1)); ref[p] = l; }
+      const X = x - dx, Y = y - dy, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0;
+      const v = g(x0, y0) * (1 - fx) * (1 - fy) + g(x0 + 1, y0) * fx * (1 - fy) + g(x0, y0 + 1) * (1 - fx) * fy + g(x0 + 1, y0 + 1) * fx * fy;
+      L[y * 34 + x] = Math.log(EV.EPS + v);
+    }
+    return L;
+  };
+  const act = Array.from({length: T}, () => new Set());
+  let ref = null;
+  for (let ms = 0; ms < 300; ms++) {
+    const [dx, dy] = path(ms + 0.5), L = frame(dx, dy);
+    if (!ref) { ref = L; continue; }
+    const t = Math.min(T - 1, Math.floor(ms / 3));
+    for (let p = 0; p < 34 * 34; p++) {
+      const d = L[p] - ref[p];
+      if (d > EV.C || d < -EV.C) {                                       // N-MNIST polarity: 0 = brighter, 1 = darker
+        const x = p % 34, y = (p - x) / 34; act[t].add((d > 0 ? 0 : 1) * 289 + (y >> 1) * 17 + (x >> 1)); ref[p] = L[p];
+      }
     }
   }
   return act.map(s => Array.from(s).sort((a, b) => a - b));
 }
+window.__hush = {emulateEvents, run, mnistImage, EV};                       // used by the automated tests
 $('go').onclick = () => {
-  const act = toEvents(), tot = act.reduce((s, a) => s + a.length, 0);
+  const I = mnistImage();
+  if (!I) { $('drawCap').textContent = 'Draw a digit first.'; return; }
+  const mctx = $('mnprev').getContext('2d'), mimg = mctx.createImageData(28, 28);
+  for (let k = 0; k < 784; k++) { const v = Math.round(I[k] * 255); mimg.data.set([v, v, v, 255], k * 4); }
+  mctx.putImageData(mimg, 0, 0);
+  const act = emulateEvents(I), tot = act.reduce((s, a) => s + a.length, 0);
   const ctx = $('evprev').getContext('2d'), img = ctx.createImageData(17, 17), acc = new Float32Array(289 * 2);
   for (const a of act) for (const j of a) acc[j]++;
-  const mx = Math.max(1, ...acc), on = hex(css('--brick')), off = hex(css('--ink')), bg = hex(css('--stone'));
+  const mx = Math.max(1, ...acc), up = hex(css('--brick')), dn = hex(css('--ink')), bg = hex(css('--stone'));
   for (let p = 0; p < 289; p++) {
-    const fo = acc[289 + p] / mx, ff = acc[p] / mx, c = fo >= ff ? on : off, f = Math.min(1, Math.max(fo, ff) * 1.4);
+    const fu = acc[p] / mx, fd = acc[289 + p] / mx, c = fu >= fd ? up : dn, f = Math.min(1, Math.max(fu, fd) * 1.4);
     for (let ch = 0; ch < 3; ch++) img.data[p * 4 + ch] = Math.round(bg[ch] + (c[ch] - bg[ch]) * f); img.data[p * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  $('drawCap').textContent = `${tot.toLocaleString('en-US')} pooled input events over 100 windows. Opening it in Live inference…`;
+  const rh = run('hush', act), rb = run('base', act);
+  $('drawRes').innerHTML = [['HUSH', rh], ['BASE', rb]].map(([n, r]) => `<div><b>${n}</b>: ${top3(r)}</div>`).join('');
+  $('drawCap').textContent = `${tot.toLocaleString('en-US')} pooled input events over 100 windows (real recordings: about 2,650).`;
   setPlay(false); load({i: 'drawn', label: null, act}); pick.value = 'drawn'; S.liveRtl['base:drawn'] = S.liveRtl['hush:drawn'] = undefined; updateRtlTag();
-  setTimeout(() => { location.hash = 'live'; S.t = 0; drawFrame(); setPlay(true); }, 600);
 };
+$('golive').onclick = () => { if (S.sample && S.sample.i === 'drawn') { location.hash = 'live'; S.t = 0; drawFrame(); setPlay(true); } };
+function top3(r) {
+  const cnt = new Array(NOUT).fill(0);
+  for (let t = 0; t < T; t++) for (let o = 0; o < NOUT; o++) cnt[o] += r.os[t * 32 + o];
+  const ord = cnt.map((c, o) => [c, o]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3);
+  return `<span style="font-size:22px;font-weight:800">${r.cls}</span> · ` + ord.map(([c, o]) => `${o}: ${c} spikes`).join(', ') + ` · margin ${ord[0][0] - ord[1][0]}`;
+}
 
 // ---------- routing, boot ----------
 const VIEWS = ['live', 'verify', 'results', 'architecture', 'draw'];
