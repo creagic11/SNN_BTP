@@ -12,3 +12,6 @@ formal/fv_hush_mut/
 *.vcd
 *.fst
 out_*/
+
+# the demo ships its data files
+!demo/data/
